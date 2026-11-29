@@ -81,6 +81,13 @@ tools/ios_install.sh build-ios/Release-iphoneos/Lem_Port.app /path/to/lemmings
   Afterwards the build and `ios_install.sh` are enough.
 * With a free Apple ID an installed app runs for 7 days; build and install
   again to renew it. Updates keep the game data.
+* `ios_install.sh` copies the app's settings, last replay and files to
+  `~/Library/Application Support/Lem_Port/ios-backup/<UDID>/` before every
+  install and puts them back when the app on the device has none.
+* If the install fails with "maximum number of apps for free development
+  profiles", iOS refuses to update an app while three self-signed apps are on
+  the device: run `ios_install.sh -r ...`, which removes the app after the
+  backup, installs it fresh and restores everything.
 * iOS 12–14 devices need Xcode's support files for that version in
   `Xcode.app/Contents/Developer/Platforms/iPhoneOS.platform/DeviceSupport`.
 * On the first start, trust the developer on the device: Settings →

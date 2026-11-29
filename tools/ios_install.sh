@@ -5,22 +5,34 @@
 # iOS version, also those Xcode 16 can no longer run apps on.
 # Needs libimobiledevice's tools: sudo port install ideviceinstaller
 #
-#   tools/ios_install.sh [-u UDID] APP [DATA_FOLDER]
+#   tools/ios_install.sh [-r] [-u UDID] APP [DATA_FOLDER]
 #
 #   APP          the built Lem_Port.app (Release-iphoneos/Lem_Port.app)
 #   DATA_FOLDER  optional; the folder with main.dat, level000.dat, ...
 #                Its files go to the app's Documents (files of the same name
 #                are replaced, others are kept).
 #   -u UDID      the device, when more than one is connected (idevice_id -l)
+#   -r           remove the app first, then install it fresh. With a free
+#                Apple ID iOS refuses to update an app while three such apps
+#                are on the device ("maximum number of apps for free
+#                development profiles"); removing and installing again works.
+#
+# Before every install the app's settings, last replay and Documents are
+# copied to ~/Library/Application Support/Lem_Port/ios-backup/<UDID>/<date>;
+# after the install they are put back if the app on the device has none.
 set -e
 
 udid=""
-if [ "$1" = "-u" ]; then
-    udid="$2"
-    shift 2
-fi
+remove=0
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -u) udid="$2"; shift 2 ;;
+        -r) remove=1; shift ;;
+        *) break ;;
+    esac
+done
 if [ $# -lt 1 ] || [ $# -gt 2 ]; then
-    echo "usage: $0 [-u UDID] APP [DATA_FOLDER]" >&2
+    echo "usage: $0 [-r] [-u UDID] APP [DATA_FOLDER]" >&2
     exit 1
 fi
 app="$1"
@@ -56,24 +68,74 @@ if [ -z "$udid" ]; then
 fi
 
 bundle=$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")
+settings="Library/Application Support/lem_port"
+backups="$HOME/Library/Application Support/Lem_Port/ios-backup/$udid"
+
+esc=$(printf '\033')
+afc() {   # afc container|documents  (commands on stdin); prints the output
+    afcclient -u "$udid" "--$1" "$bundle" 2>/dev/null | sed "s/$esc\[[0-9;]*m//g" | grep -v '^afc:' || true
+}
+
+# Puts every file of a local folder onto the device (file by file: `put -r`
+# onto an existing folder would nest a second copy inside it).
+upload() {   # upload LOCAL_DIR REMOTE_DIR container|documents
+    {
+        (cd "$1" && find . -mindepth 1 -type d) | sed 's|^\./||' | while read -r d; do
+            echo "mkdir \"$2/$d\""
+        done
+        (cd "$1" && find . -type f ! -name .DS_Store) | sed 's|^\./||' | while read -r f; do
+            echo "put -f \"$1/$f\" \"$2/$f\""
+        done
+        echo quit
+    } | afc "$3" >/dev/null
+}
+
+installed=0
+if ideviceinstaller -u "$udid" list --user 2>/dev/null | grep -q "^$bundle,"; then
+    installed=1
+fi
+
+backup=""
+if [ "$installed" = 1 ]; then
+    backup="$backups/$(date +%Y-%m-%d_%H%M%S)"
+    mkdir -p "$backup"
+    printf 'get -rf "%s" "%s"\nquit\n' "$settings" "$backup/settings" | afc container >/dev/null
+    printf 'get -rf "Documents" "%s"\nquit\n' "$backup/Documents" | afc container >/dev/null
+    if [ -f "$backup/settings/lem_port/config.txt" ]; then
+        echo "settings saved to $backup"
+    elif [ "$remove" = 1 ]; then
+        echo "could not copy the app's settings; not removing it" >&2
+        exit 1
+    fi
+fi
+
+if [ "$remove" = 1 ] && [ "$installed" = 1 ]; then
+    echo "removing $bundle"
+    ideviceinstaller -u "$udid" uninstall "$bundle"
+fi
+
 echo "installing $bundle on $udid"
 ideviceinstaller -u "$udid" install "$app"
 
+# Put the settings back if the app has none (fresh install). The newest
+# backup is used, also from an earlier run.
+if ! printf 'ls "%s/lem_port"\nquit\n' "$settings" | afc container | grep -q config.txt; then
+    last=$(ls -d "$backups"/*/ 2>/dev/null | sort | tail -1)
+    if [ -n "$last" ] && [ -f "${last}settings/lem_port/config.txt" ]; then
+        printf 'mkdir "Library/Application Support"\nmkdir "%s"\nquit\n' "$settings" | afc container >/dev/null
+        upload "${last}settings" "$settings" container
+        echo "settings restored from $last"
+        if [ -z "$data" ] && [ -d "${last}Documents" ]; then
+            upload "${last}Documents" "Documents" documents
+            echo "game files restored from $last"
+        fi
+    fi
+fi
+
 if [ -n "$data" ]; then
     echo "copying $data into the app's files"
-    # File by file: `put -r` onto a folder that is already there would nest
-    # a second copy inside it, and the device's `rm` takes only empty folders.
-    {
-        (cd "$data" && find . -mindepth 1 -type d) | sed 's|^\./||' | while read -r d; do
-            echo "mkdir \"Documents/$d\""
-        done
-        (cd "$data" && find . -type f ! -name .DS_Store) | sed 's|^\./||' | while read -r f; do
-            echo "put -f \"$data/$f\" \"Documents/$f\""
-        done
-        echo quit
-    } | afcclient -u "$udid" --documents "$bundle" >/dev/null 2>&1
-    echo "app's files now:"
-    printf 'ls Documents\nquit\n' | afcclient -u "$udid" --documents "$bundle" |
-        sed 's/\x1b\[[0-9;]*m//g' | grep -v '^afc:' | sed 's/^/  /'
+    upload "$data" "Documents" documents
 fi
+echo "app's files now:"
+printf 'ls Documents\nquit\n' | afc documents | sed 's/^/  /' || true
 echo "done: start Lem_Port on the device"
