@@ -16,15 +16,30 @@ bool Audio::open(const std::string& dataDir) {
     driver_.reset(AdlibDriver::load(dataDir));
     if (!driver_) return false;
     lock_ = SDL_CreateMutex();
+    if (!openDevice()) {
+        driver_.reset();
+        return false;
+    }
+    return true;
+}
+
+bool Audio::openDevice() {
+    if (stream_) return true;
     SDL_AudioSpec spec{SDL_AUDIO_S16, 1, driver_->sampleRate()};
     stream_ = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, feed, this);
     if (!stream_) {
         SDL_Log("audio: %s", SDL_GetError());
-        driver_.reset();
         return false;
     }
     SDL_ResumeAudioStreamDevice(stream_);
     return true;
+}
+
+void Audio::closeDevice() {
+    // Closing (not just pausing) stops the audio hardware, so the system can
+    // hand the sound back to other apps. The driver keeps its state.
+    if (stream_) SDL_DestroyAudioStream(stream_);
+    stream_ = nullptr;
 }
 
 void SDLCALL Audio::feed(void* self, SDL_AudioStream* stream, int additional, int) {
@@ -53,9 +68,9 @@ void Audio::music(int track) {
 }
 
 void Audio::pauseOutput(bool paused) {
-    if (!stream_) return;
-    if (paused) SDL_PauseAudioStreamDevice(stream_);
-    else SDL_ResumeAudioStreamDevice(stream_);
+    if (!driver_) return;
+    if (paused) closeDevice();
+    else openDevice();
 }
 
 void Audio::stop() {

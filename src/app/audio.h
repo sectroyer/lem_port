@@ -21,12 +21,14 @@ public:
     void sfx(int id);
     void music(int track);
     void stop();
-    void pauseOutput(bool paused);   // stop or restart the audio device
+    void pauseOutput(bool paused);   // close or reopen the audio device
 
     bool musicOn = true;
     bool sfxOn = true;
 
 private:
+    bool openDevice();
+    void closeDevice();
     static void SDLCALL feed(void* self, SDL_AudioStream* stream, int additional, int total);
 
     std::unique_ptr<AdlibDriver> driver_;
