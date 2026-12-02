@@ -12,6 +12,9 @@
 #include <string>
 
 #include "config.h"
+#ifdef SDL_PLATFORM_IOS
+#include "ios_audio.h"
+#endif
 #include "screens.h"
 
 using namespace lem;
@@ -115,6 +118,11 @@ SDL_AppResult SDL_AppInit(void** state, int argc, char** argv) {
     auto* app = new App;
     *state = app;
     SDL_SetAppMetadata("Lem_Port", "1.0", "io.github.sectroyer.lemport");
+#ifdef SDL_PLATFORM_IOS
+    // Like most games: other apps' music pauses while Lem_Port is in front,
+    // and the silent switch mutes the game.
+    SDL_SetHint(SDL_HINT_AUDIO_CATEGORY, "AVAudioSessionCategorySoloAmbient");
+#endif
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO)) {
         SDL_Log("SDL_Init failed: %s", SDL_GetError());
         return SDL_APP_FAILURE;
@@ -179,10 +187,16 @@ SDL_AppResult SDL_AppEvent(void* state, SDL_Event* ev) {
     }
     if (ev->type == SDL_EVENT_DID_ENTER_BACKGROUND || ev->type == SDL_EVENT_WILL_ENTER_BACKGROUND) {
         app.frontend->suspend();
+#ifdef SDL_PLATFORM_IOS
+        if (ev->type == SDL_EVENT_DID_ENTER_BACKGROUND) iosAudioSessionDeactivate();
+#endif
         saveConfig(app.config);
         return SDL_APP_CONTINUE;
     }
     if (ev->type == SDL_EVENT_DID_ENTER_FOREGROUND) {
+#ifdef SDL_PLATFORM_IOS
+        iosAudioSessionActivate();
+#endif
         app.frontend->resume();
         app.lastTick = SDL_GetTicksNS() / 1000;
         return SDL_APP_CONTINUE;

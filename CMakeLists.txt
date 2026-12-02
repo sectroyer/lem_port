@@ -97,6 +97,9 @@ if(LEM_BUILD_APP)
     MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION})
 
   if(LEM_IOS)
+    enable_language(OBJCXX)
+    target_sources(lem_port PRIVATE src/app/ios_audio.mm)
+    target_link_libraries(lem_port PRIVATE "-framework AVFoundation")
     # Icons and launch screen; the icon is original artwork (tools/make_icon.py).
     set(LEM_IOS_RES
       res/ios/AppIcon60x60@2x.png
