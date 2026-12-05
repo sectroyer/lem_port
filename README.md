@@ -95,6 +95,27 @@ tools/ios_install.sh build-ios/Release-iphoneos/Lem_Port.app /path/to/lemmings
 * The game data can also be copied with Finder (device → Files) or the Files
   app into the Lem_Port folder; the game starts once the files are there.
 
+#### Framework for embedding
+
+`-DLEM_IOS_FRAMEWORK=ON` builds the game as a framework for embedding in
+another app, instead of the standalone app. The framework
+(`Release-iphoneos/lem_port.framework`) contains the same game, runs through
+SDL's main callbacks and exports only `SDL_AppInit`, `SDL_AppIterate`,
+`SDL_AppEvent` and `SDL_AppQuit` (list in `res/ios/framework.exports`). It
+uses the shared SDL3 of the embedding app (`SDL3.framework`, not included) and
+is not signed; the app signs it when copying it in. It needs no resources
+from the app bundle.
+
+```sh
+cmake -S . -B build-ios-fw -G Xcode -DCMAKE_SYSTEM_NAME=iOS \
+      -DCMAKE_OSX_ARCHITECTURES=arm64 -DLEM_IOS_FRAMEWORK=ON \
+      -DSDL3_DIR=/path/to/shared/SDL3/cmake
+cmake --build build-ios-fw --config Release -- -sdk iphoneos
+```
+
+The embedding app passes `--documents <folder>` (see [Playing](#playing)) so
+the game keeps its files apart from other content of the app.
+
 Touch controls: tap = click (tap a lemming to assign the selected skill),
 long press = assign preferring walking lemmings (right button), drag the
 level to scroll, double tap TIME for fast forward (it then reads FAST),
@@ -121,6 +142,16 @@ Lem_Port --data /path/to/lemmings      # remembered for next time
 ```
 
 On first start without `--data`, a folder picker asks for the data folder.
+
+```sh
+Lem_Port --documents /path/to/folder   # portable install or embedding
+```
+
+With `--documents`, every file the game reads or writes stays in that folder:
+the data files are looked for there (directly or in a subfolder, as in the
+iOS app's Documents), and the settings (`config.txt`) and last replay
+(`last.lrp`) are kept there instead of the usual settings folder. A folder
+copied from the iOS app's Documents works as it is.
 
 | Input | Action |
 |---|---|

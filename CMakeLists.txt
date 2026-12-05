@@ -20,8 +20,14 @@ endif()
 option(LEM_BUILD_APP "Build the SDL3 game frontend" ON)
 option(LEM_BUILD_TESTS "Build unit tests" ${PROJECT_IS_TOP_LEVEL})
 option(LEM_FETCH_SDL "Download and build SDL3 instead of using an installed copy" ${LEM_IOS})
+# iOS only: build the game as a framework for embedding in another app, which
+# provides SDL3 (shared) and calls the SDL main callbacks.
+option(LEM_IOS_FRAMEWORK "Build the game as an iOS framework for embedding in another app" OFF)
 if(LEM_IOS)
   set(LEM_BUILD_TESTS OFF)
+endif()
+if(LEM_IOS_FRAMEWORK AND NOT LEM_IOS)
+  message(FATAL_ERROR "LEM_IOS_FRAMEWORK needs an iOS build (-DCMAKE_SYSTEM_NAME=iOS)")
 endif()
 
 set(LEM_BUNDLE_ID "io.github.sectroyer.lemport" CACHE STRING "Application bundle identifier")
@@ -65,7 +71,39 @@ if(NOT LEM_IOS)
   target_link_libraries(lemtool PRIVATE lemcore)
 endif()
 
-if(LEM_BUILD_APP)
+if(LEM_IOS_FRAMEWORK)
+  # Same sources as the app, as a framework. SDL3 comes from the embedding app
+  # (point SDL3_DIR at a shared SDL3 build); nothing is signed here, the app
+  # signs the framework when it copies it in.
+  find_package(SDL3 REQUIRED CONFIG)
+  enable_language(OBJCXX)
+  add_library(lem_port SHARED
+    src/app/main.cpp
+    src/app/config.cpp
+    src/app/screens.cpp
+    src/app/audio.cpp
+    src/app/ios_audio.mm
+  )
+  target_link_libraries(lem_port PRIVATE lemcore SDL3::SDL3-shared "-framework AVFoundation")
+  # SDL_main.h then emits no main(); the four callbacks are plain functions.
+  target_compile_definitions(lem_port PRIVATE SDL_MAIN_NOIMPL)
+  # Export only the callbacks, so inline functions and templates are never
+  # merged with same-named ones from other images in the process.
+  target_link_options(lem_port PRIVATE
+    "-Wl,-exported_symbols_list,${CMAKE_CURRENT_SOURCE_DIR}/res/ios/framework.exports")
+  set_target_properties(lem_port PROPERTIES
+    FRAMEWORK TRUE
+    OUTPUT_NAME lem_port
+    MACOSX_FRAMEWORK_IDENTIFIER ${LEM_BUNDLE_ID}.framework
+    MACOSX_FRAMEWORK_SHORT_VERSION_STRING ${PROJECT_VERSION}
+    MACOSX_FRAMEWORK_BUNDLE_VERSION ${PROJECT_VERSION}
+    MACOSX_FRAMEWORK_INFO_PLIST ${CMAKE_CURRENT_SOURCE_DIR}/res/ios/Framework.plist.in
+    XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER ${LEM_BUNDLE_ID}.framework
+    XCODE_ATTRIBUTE_IPHONEOS_DEPLOYMENT_TARGET ${CMAKE_OSX_DEPLOYMENT_TARGET}
+    XCODE_ATTRIBUTE_TARGETED_DEVICE_FAMILY "1,2"
+    XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED NO
+    XCODE_ATTRIBUTE_CODE_SIGNING_REQUIRED NO)
+elseif(LEM_BUILD_APP)
   if(LEM_FETCH_SDL)
     include(FetchContent)
     FetchContent_Declare(SDL3

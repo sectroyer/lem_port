@@ -55,7 +55,9 @@ sound effects. Not yet included: the browser version and Windows (untested).
        "prefer walkers", pause music in the background
 4. [x] Linux build test (Kali arm64, GCC 13, system SDL3: builds without
        warnings, all tests pass, output identical to macOS)
-5. [ ] More solution replays for the regression tests
-6. [ ] Browser version (WebAssembly)
-7. [ ] Remaining edge cases that need a memory dump of the original game
+5. [x] iOS framework build for embedding in another app
+       (`LEM_IOS_FRAMEWORK`) and `--documents` folder option
+6. [ ] More solution replays for the regression tests
+7. [ ] Browser version (WebAssembly)
+8. [ ] Remaining edge cases that need a memory dump of the original game
        (reads above/below the level)
