@@ -54,6 +54,11 @@ macOS 11 or newer, SDL3 built in) and packs it as `build-mac/Lem_Port-macos.zip`
 The app is signed ad hoc; on another Mac open it the first time with right
 click → Open.
 
+`tools/mac_package.sh -l build-mac` downloads nothing and uses the installed
+SDL3 instead (MacPorts in `/opt/local`; another prefix with `-p PREFIX`). Its
+library is copied into the app, which then has that library's architectures
+and minimum macOS version (MacPorts: Apple Silicon only, macOS 15 or newer).
+
 ### iOS and iPadOS
 
 Works on iOS 12 and newer (tested on an iPad mini 2 with iOS 12.5). You need
