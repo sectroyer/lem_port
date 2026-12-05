@@ -62,7 +62,7 @@ and, for installing from the command line, libimobiledevice
 (`sudo port install ideviceinstaller` or `brew install ideviceinstaller`).
 
 ```sh
-# Xcode project; SDL3 is downloaded and built for iOS
+# Xcode project; SDL3 (3.4.20) is downloaded and built for iOS
 cmake -S . -B build-ios -G Xcode -DCMAKE_SYSTEM_NAME=iOS \
       -DCMAKE_OSX_ARCHITECTURES=arm64
 
@@ -74,6 +74,15 @@ cmake --build build-ios --config Release --target lem_port -- \
 tools/ios_install.sh build-ios/Release-iphoneos/Lem_Port.app /path/to/lemmings
 ```
 
+* To use an SDL3 already built for iOS (static library, version 3.4.20)
+  instead of downloading it, add `-DLEM_FETCH_SDL=OFF
+  -DSDL3_DIR=/path/to/SDL3/lib/cmake/SDL3` to the first command. Building
+  it: `cmake -S SDL3-3.4.20 -B sdl-build -G Xcode -DCMAKE_SYSTEM_NAME=iOS
+  -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0 -DCMAKE_OSX_ARCHITECTURES=arm64
+  -DSDL_SHARED=OFF -DSDL_STATIC=ON -DSDL_TEST_LIBRARY=OFF
+  -DCMAKE_INSTALL_PREFIX=/path/to/SDL3`, then `cmake --build sdl-build
+  --config Release -- -sdk iphoneos` and `cmake --install sdl-build --config
+  Release`.
 * The team id is the `OU=` value of your signing certificate:
   `security find-certificate -c "Apple Development" -p | openssl x509 -noout -subject`.
 * A device must be registered with the team once: open
@@ -102,14 +111,17 @@ another app, instead of the standalone app. The framework
 (`Release-iphoneos/lem_port.framework`) contains the same game, runs through
 SDL's main callbacks and exports only `SDL_AppInit`, `SDL_AppIterate`,
 `SDL_AppEvent` and `SDL_AppQuit` (list in `res/ios/framework.exports`). It
-uses the shared SDL3 of the embedding app (`SDL3.framework`, not included) and
+uses the shared SDL3 (3.4.20) of the embedding app (`SDL3.framework`, not
+included; build SDL with `-DSDL_SHARED=ON -DSDL_STATIC=OFF -DSDL_FRAMEWORK=ON`
+and copy `SDL3Config*.cmake` from the framework's `Versions/A/Resources/CMake`
+to its `Resources/CMake`, where the other CMake files are) and
 is not signed; the app signs it when copying it in. It needs no resources
 from the app bundle.
 
 ```sh
 cmake -S . -B build-ios-fw -G Xcode -DCMAKE_SYSTEM_NAME=iOS \
       -DCMAKE_OSX_ARCHITECTURES=arm64 -DLEM_IOS_FRAMEWORK=ON \
-      -DSDL3_DIR=/path/to/shared/SDL3/cmake
+      -DSDL3_DIR=/path/to/SDL3.framework/Resources/CMake
 cmake --build build-ios-fw --config Release -- -sdk iphoneos
 ```
 
