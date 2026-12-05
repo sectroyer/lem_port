@@ -9,15 +9,36 @@ namespace lem {
 
 namespace {
 
+std::string& documentsFolder() {
+    static std::string dir;
+    return dir;
+}
+
 std::string configPath() {
-    char* base = SDL_GetPrefPath("lem_port", "lem_port");
-    if (!base) return "lem_port.cfg";
-    std::string p = std::string(base) + "config.txt";
-    SDL_free(base);
-    return p;
+    std::string p = storagePath("config.txt");
+    return p.empty() ? "lem_port.cfg" : p;
 }
 
 } // namespace
+
+void setDocumentsDir(const std::string& dir) {
+    documentsFolder() = dir;
+}
+
+const std::string& documentsDir() {
+    return documentsFolder();
+}
+
+std::string storagePath(const std::string& name) {
+    const std::string& docs = documentsFolder();
+    if (!docs.empty()) return docs + (docs.back() == '/' ? "" : "/") + name;
+    // Note: SDL_GetPrefPath creates the folder, so it is only asked here.
+    char* base = SDL_GetPrefPath("lem_port", "lem_port");
+    if (!base) return {};
+    std::string p = std::string(base) + name;
+    SDL_free(base);
+    return p;
+}
 
 Config loadConfig() {
     Config c;

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "screens.h"
 
+#include "config.h"
+
 #include <SDL3/SDL_filesystem.h>
 #include <SDL3/SDL_keyboard.h>
 #include <SDL3/SDL_properties.h>
@@ -147,10 +149,9 @@ void Frontend::startPlaying() {
 void Frontend::finishLevel() {
     result_ = game_->result();
     // Keep the replay of the last attempt next to the settings.
-    if (char* base = SDL_GetPrefPath("lem_port", "lem_port")) {
+    if (std::string path = storagePath("last.lrp"); !path.empty()) {
         std::string text = game_->recording(rating_, level_).save();
-        writeFile(std::string(base) + "last.lrp", Bytes(text.begin(), text.end()));
-        SDL_free(base);
+        writeFile(path, Bytes(text.begin(), text.end()));
     }
     mode_ = Mode::Result;
     audio_.stop();

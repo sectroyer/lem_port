@@ -15,6 +15,13 @@ struct Config {
     bool sfx = true;
 };
 
+// Folder for everything the app writes (settings, last replay). Empty (the
+// default) means the platform's preferences folder; --documents sets it.
+void setDocumentsDir(const std::string& dir);
+const std::string& documentsDir();
+// Full path of a file in that folder, or "" if no folder is available.
+std::string storagePath(const std::string& name);
+
 Config loadConfig();
 void saveConfig(const Config& c);
 
