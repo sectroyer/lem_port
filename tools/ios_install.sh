@@ -120,8 +120,10 @@ ideviceinstaller -u "$udid" install "$app"
 # Put the settings back if the app has none (fresh install). The newest
 # backup is used, also from an earlier run.
 if ! printf 'ls "%s/lem_port"\nquit\n' "$settings" | afc container | grep -q config.txt; then
-    last=$(ls -d "$backups"/*/ 2>/dev/null | sort | tail -1)
-    if [ -n "$last" ] && [ -f "${last}settings/lem_port/config.txt" ]; then
+    # The newest backup that holds settings (a later one may be empty).
+    last=$(find "$backups" -mindepth 4 -maxdepth 4 -type f -path "*/settings/lem_port/config.txt" 2>/dev/null | sort | tail -1)
+    last=${last%settings/lem_port/config.txt}
+    if [ -n "$last" ]; then
         printf 'mkdir "Library/Application Support"\nmkdir "%s"\nquit\n' "$settings" | afc container >/dev/null
         upload "${last}settings" "$settings" container
         echo "settings restored from $last"
