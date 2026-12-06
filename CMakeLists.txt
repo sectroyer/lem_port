@@ -90,7 +90,7 @@ if(LEM_IOS_FRAMEWORK)
   # Export only the callbacks, so inline functions and templates are never
   # merged with same-named ones from other images in the process.
   target_link_options(lem_port PRIVATE
-    "-Wl,-exported_symbols_list,${CMAKE_CURRENT_SOURCE_DIR}/res/ios/framework.exports")
+    "-Wl,-exported_symbols_list,${CMAKE_CURRENT_SOURCE_DIR}/ios/framework.exports")
   set_target_properties(lem_port PROPERTIES
     FRAMEWORK TRUE
     OUTPUT_NAME lem_port

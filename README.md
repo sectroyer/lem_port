@@ -115,7 +115,8 @@ tools/ios_install.sh build-ios/Release-iphoneos/Lem_Port.app /path/to/lemmings
 another app, instead of the standalone app. The framework
 (`Release-iphoneos/lem_port.framework`) contains the same game, runs through
 SDL's main callbacks and exports only `SDL_AppInit`, `SDL_AppIterate`,
-`SDL_AppEvent` and `SDL_AppQuit` (list in `res/ios/framework.exports`). It
+`SDL_AppEvent` and `SDL_AppQuit` (list in `ios/framework.exports`; everything an embedding app needs is in
+[`ios/EMBEDDING.md`](ios/EMBEDDING.md)). It
 uses the shared SDL3 (3.4.20) of the embedding app (`SDL3.framework`, not
 included; build SDL with `-DSDL_SHARED=ON -DSDL_STATIC=OFF -DSDL_FRAMEWORK=ON`
 and copy `SDL3Config*.cmake` from the framework's `Versions/A/Resources/CMake`
