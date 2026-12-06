@@ -10,6 +10,7 @@
 #include <cstring>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "config.h"
 #ifdef SDL_PLATFORM_IOS
@@ -51,9 +52,36 @@ std::string absolutePath(const std::string& p) {
 #endif
 }
 
+// All files the game needs (adlib.dat is optional: without it the game is
+// silent). Checking all of them also keeps a half-copied folder from being
+// used while the files are still arriving.
 bool isDataDir(const std::string& dir) {
-    return !dir.empty() && fileExists(joinPath(dir, "main.dat")) &&
-           fileExists(joinPath(dir, "level000.dat"));
+    if (dir.empty()) return false;
+    std::vector<std::string> names = {"main.dat", "oddtable.dat"};
+    char name[16];
+    for (int i = 0; i < 10; ++i) {
+        std::snprintf(name, sizeof name, "level%03d.dat", i);
+        names.push_back(name);
+    }
+    for (int i = 0; i < 5; ++i) {
+        std::snprintf(name, sizeof name, "ground%do.dat", i);
+        names.push_back(name);
+        std::snprintf(name, sizeof name, "vgagr%d.dat", i);
+        names.push_back(name);
+    }
+    for (int i = 0; i < 4; ++i) {
+        std::snprintf(name, sizeof name, "vgaspec%d.dat", i);
+        names.push_back(name);
+    }
+    for (const std::string& n : names)
+        if (!fileExists(joinPath(dir, n))) return false;
+    return true;
+}
+
+// A damaged data file is reported and ends the game instead of crashing it.
+SDL_AppResult dataError(App& app, const std::exception& e) {
+    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Lem_Port", e.what(), app.window);
+    return SDL_APP_FAILURE;
 }
 
 void startGame(App& app) {
@@ -227,7 +255,11 @@ SDL_AppResult SDL_AppEvent(void* state, SDL_Event* ev) {
         SDL_SetWindowFullscreen(app.window, !fs);
         return SDL_APP_CONTINUE;
     }
-    if (!app.frontend->handleEvent(*ev)) return SDL_APP_SUCCESS;
+    try {
+        if (!app.frontend->handleEvent(*ev)) return SDL_APP_SUCCESS;
+    } catch (const std::exception& e) {
+        return dataError(app, e);
+    }
     return SDL_APP_CONTINUE;
 }
 
@@ -242,7 +274,7 @@ SDL_AppResult SDL_AppIterate(void* state) {
     if (!app.frontend && isDataDir(app.config.dataDir)) startGame(app);
 
     Uint64 now = SDL_GetTicksNS() / 1000;   // microseconds
-    if (app.frontend) {
+    if (app.frontend) try {
         // Fixed game frames (68.7 ms), catching up at most a few frames.
         int steps = 0;
         if (!app.shotPath.empty()) {
@@ -256,6 +288,8 @@ SDL_AppResult SDL_AppIterate(void* state) {
             ++steps;
         }
         if (now - app.lastTick > 1000000) app.lastTick = now;
+    } catch (const std::exception& e) {
+        return dataError(app, e);
     }
 
     void* pixels;
@@ -281,23 +315,29 @@ SDL_AppResult SDL_AppIterate(void* state) {
     SDL_RenderTexture(app.renderer, app.texture, nullptr, nullptr);
     if (!app.frontend) {
         SDL_SetRenderDrawColor(app.renderer, 200, 200, 200, 255);
+        if (!documentsDir().empty()) {
+            // --documents: name the folder (on iOS only its last part, the
+            // rest is the app's container).
+            std::string shown = documentsDir();
 #ifdef SDL_PLATFORM_IOS
-        SDL_RenderDebugText(app.renderer, 24, 80, "Copy the DOS Lemmings data files (main.dat,");
-        SDL_RenderDebugText(app.renderer, 24, 92, "level000.dat, ...) into the Lem_Port folder");
-        SDL_RenderDebugText(app.renderer, 24, 104, "with the Files app or Finder. The game starts");
-        SDL_RenderDebugText(app.renderer, 24, 116, "as soon as the files are there.");
-#else
-        if (!app.scanDir.empty()) {
+            shown = shown.substr(shown.find_last_of('/', shown.size() - 2) + 1);
+#endif
             SDL_RenderDebugText(app.renderer, 24, 80, "Copy the DOS Lemmings data files (main.dat,");
             SDL_RenderDebugText(app.renderer, 24, 92, "level000.dat, ...) into the documents folder:");
-            SDL_RenderDebugText(app.renderer, 24, 104, app.scanDir.c_str());
+            SDL_RenderDebugText(app.renderer, 24, 104, shown.c_str());
             SDL_RenderDebugText(app.renderer, 24, 116, "The game starts as soon as they are there.");
         } else {
+#ifdef SDL_PLATFORM_IOS
+            SDL_RenderDebugText(app.renderer, 24, 80, "Copy the DOS Lemmings data files (main.dat,");
+            SDL_RenderDebugText(app.renderer, 24, 92, "level000.dat, ...) into the Lem_Port folder");
+            SDL_RenderDebugText(app.renderer, 24, 104, "with the Files app or Finder. The game starts");
+            SDL_RenderDebugText(app.renderer, 24, 116, "as soon as the files are there.");
+#else
             SDL_RenderDebugText(app.renderer, 24, 80, "Choose the folder with the DOS");
             SDL_RenderDebugText(app.renderer, 24, 92, "Lemmings data files (main.dat...)");
             SDL_RenderDebugText(app.renderer, 24, 116, "Click to open the folder dialog");
-        }
 #endif
+        }
     }
     SDL_RenderPresent(app.renderer);
     return SDL_APP_CONTINUE;
